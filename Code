@@ -1,0 +1,303 @@
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <LiquidCrystal.h>
+#include <WiFiClientSecure.h>
+#include <UniversalTelegramBot.h>
+
+// ================= WIFI =================
+const char* ssid = "YOUR WIFI NAME";
+const char* password = "YOUR WIFI PASSWORD";
+
+// ============== THINGSPEAK ==============
+String apiKey = "ENTER YOUR WRITE API KEY GENERATED IN THINGSPEAK";
+
+// ============== TELEGRAM ===============
+#define BOTtoken "ENTER YOUR BOT TOKEN"
+#define CHAT_ID "ENTER YOUR CHAT ID"
+
+WiFiClientSecure client;
+UniversalTelegramBot bot(BOTtoken, client);
+
+// ============== LOCATION ===============
+double latitude = 16.5062;
+double longitude = 80.6480;
+
+// ================= LCD =================
+LiquidCrystal lcd(25, 26, 27, 32, 33, 13);
+
+// ================ PINS =================
+#define FLOAT_PIN 23
+#define FLOW_PIN 19
+
+// ============ FLOW VARIABLES ===========
+volatile unsigned long pulseCount = 0;
+
+float flowRate = 0.0;
+
+const float PULSES_PER_LITER = 450.0;
+const float BLOCKAGE_THRESHOLD = 0.1;
+
+unsigned long lastSample = 0;
+unsigned long lastUpload = 0;
+unsigned long lastAlert = 0;
+
+// =======================================
+
+void IRAM_ATTR pulseCounter()
+{
+  pulseCount++;
+}
+
+// =======================================
+
+void setup()
+{
+  Serial.begin(115200);
+
+  lcd.begin(16, 2);
+
+  pinMode(FLOAT_PIN, INPUT_PULLUP);
+  pinMode(FLOW_PIN, INPUT_PULLUP);
+
+  attachInterrupt(
+      digitalPinToInterrupt(FLOW_PIN),
+      pulseCounter,
+      RISING);
+
+  lcd.clear();
+  lcd.print("CONNECT WIFI");
+
+  WiFi.begin(ssid, password);
+
+  int count = 0;
+
+  while (WiFi.status() != WL_CONNECTED && count < 20)
+  {
+    delay(500);
+    count++;
+  }
+
+  if (WiFi.status() == WL_CONNECTED)
+  {
+    lcd.clear();
+    lcd.print("WIFI CONNECTED");
+  }
+  else
+  {
+    lcd.clear();
+    lcd.print("WIFI FAILED");
+  }
+
+  delay(2000);
+
+  client.setInsecure();
+
+  bot.sendMessage(
+      CHAT_ID,
+      "Water Logging System Started",
+      "");
+
+  lcd.clear();
+  lcd.print("SYSTEM READY");
+
+  delay(2000);
+}
+
+// =======================================
+
+void loop()
+{
+  bool waterPresent =
+      (digitalRead(FLOAT_PIN) == LOW);
+
+  // Flow Calculation
+  if (millis() - lastSample >= 1000)
+  {
+    noInterrupts();
+
+    unsigned long pulses = pulseCount;
+    pulseCount = 0;
+
+    interrupts();
+
+    if (waterPresent)
+    {
+      float liters =
+          (float)pulses / PULSES_PER_LITER;
+
+      flowRate = liters * 60.0;
+    }
+    else
+    {
+      flowRate = 0.0;
+    }
+
+    Serial.print("Flow Rate = ");
+    Serial.println(flowRate);
+
+    lastSample = millis();
+  }
+
+  bool blockage = false;
+
+  if (waterPresent &&
+      flowRate <= BLOCKAGE_THRESHOLD)
+  {
+    blockage = true;
+  }
+
+  // ThingSpeak Upload
+  if (millis() - lastUpload > 15000)
+  {
+    uploadThingSpeak(
+        flowRate,
+        waterPresent,
+        blockage);
+
+    lastUpload = millis();
+  }
+
+  // ============= LCD LOGIC =============
+
+  if (!waterPresent)
+  {
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("NO WATER");
+
+    lcd.setCursor(0, 1);
+    lcd.print("PRESENT");
+
+    delay(2000);
+
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("FLOW=0.0");
+
+    lcd.setCursor(0, 1);
+    lcd.print("L/MIN");
+
+    delay(2000);
+  }
+
+  else if (!blockage)
+  {
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("WATER PRESENT");
+
+    lcd.setCursor(0, 1);
+    lcd.print("NO BLOCKAGE");
+
+    delay(2000);
+
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("WATER PRESENT");
+
+    lcd.setCursor(0, 1);
+    lcd.print("FLOW=");
+
+    lcd.print(flowRate, 1);
+
+    delay(2000);
+  }
+
+  else
+  {
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("WATER PRESENT");
+
+    lcd.setCursor(0, 1);
+    lcd.print("BLOCKAGE DET");
+
+    delay(2000);
+
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("WATER PRESENT");
+
+    lcd.setCursor(0, 1);
+    lcd.print("FLOW=0.0");
+
+    delay(2000);
+if (lastAlert == 0 ||
+    millis() - lastAlert > 300000)
+{
+    sendTelegramAlert(flowRate);
+    lastAlert = millis();
+}
+  }
+}
+
+// =======================================
+
+void uploadThingSpeak(
+    float flowRate,
+    bool waterPresent,
+    bool blockage)
+{
+  if (WiFi.status() != WL_CONNECTED)
+    return;
+
+  HTTPClient http;
+
+  String url =
+      "http://api.thingspeak.com/update?api_key=" +
+      apiKey;
+
+  url += "&field1=" + String(flowRate);
+  url += "&field2=" + String(waterPresent ? 1 : 0);
+  url += "&field3=" + String(blockage ? 1 : 0);
+
+  http.begin(url);
+
+  int httpCode = http.GET();
+
+  Serial.print("ThingSpeak Code: ");
+  Serial.println(httpCode);
+
+  http.end();
+}
+
+// =======================================
+
+void sendTelegramAlert(float flowRate)
+{
+  String msg = "";
+
+  msg += "🚨 WATER BLOCKAGE ALERT\n\n";
+
+  msg += "Water Present: YES\n";
+
+  msg += "Flow Rate: ";
+  msg += String(flowRate);
+  msg += " L/min\n\n";
+
+  msg += "Latitude: ";
+  msg += String(latitude, 6);
+  msg += "\n";
+
+  msg += "Longitude: ";
+  msg += String(longitude, 6);
+  msg += "\n\n";
+
+  msg += "Location:\n";
+
+  msg += "https://maps.google.com/?q=";
+  msg += String(latitude, 6);
+  msg += ",";
+  msg += String(longitude, 6);
+
+  bot.sendMessage(
+      CHAT_ID,
+      msg,
+      "");
+}
