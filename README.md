@@ -49,7 +49,6 @@ Key Features
 | Flow Sensor  | Measures Water Flow           |
 | LCD 16x2     | Displays Live Status          |
 | GSM Module   | Sends Alert Messages          |
-| GPS Module   | Provides Location Coordinates |
 | Power Supply | Powers the System             |
 
 
