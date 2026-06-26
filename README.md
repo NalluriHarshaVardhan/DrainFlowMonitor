@@ -4,11 +4,6 @@
 
 ### *An intelligent IoT solution for real-time urban drainage monitoring and early flood prevention.*
 
-![License](https://img.shields.io/badge/License-MIT-green)
-![Platform](https://img.shields.io/badge/Platform-ESP32-blue)
-![IoT](https://img.shields.io/badge/IoT-Smart%20City-orange)
-![Arduino](https://img.shields.io/badge/Built%20With-Arduino-00979D)
-
 </div>
 
 ---
