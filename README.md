@@ -51,6 +51,36 @@ Key Features
 | GSM Module   | Sends Alert Messages          |
 | Power Supply | Powers the System             |
 
+## ESP32 Pin Connections
+
+| Component | ESP32 Pin | Description |
+|-----------|-----------|-------------|
+| Float Sensor (Signal) | GPIO 23 | Detects water presence |
+| Flow Sensor (Signal) | GPIO 19 | Measures water flow rate |
+| LCD RS | GPIO 5 | Register Select |
+| LCD EN | GPIO 17 | Enable |
+| LCD D4 | GPIO 16 | LCD Data Bit 4 |
+| LCD D5 | GPIO 4 | LCD Data Bit 5 |
+| LCD D6 | GPIO 2 | LCD Data Bit 6 |
+| LCD D7 | GPIO 15 | LCD Data Bit 7 |
+| LCD VSS | GND | Ground |
+| LCD VDD | 5V | Power Supply |
+| LCD RW | GND | Write Mode |
+| LCD V0 | 10k Potentiometer | LCD Contrast Control |
+| LCD A (Backlight +) | 5V | LCD Backlight |
+| LCD K (Backlight -) | GND | LCD Backlight Ground |
+| Flow Sensor VCC | 5V | Power Supply |
+| Flow Sensor GND | GND | Ground |
+| Float Sensor VCC* | 3.3V / 5V* | Power Supply (if required) |
+| Float Sensor GND* | GND | Ground (if required) |
+
+> **Note:** The float sensor used in this project acts as a simple switch. Depending on the sensor model, it may only have two wires (Signal and GND) or three wires (VCC, GND, and Signal).
+
+Components used in the project include ESP32, LCD, GPS, Flow Sensor, and Float Sensor.
+
+## Circuit Diagram
+![Circuit Diagram](CircuitDiagram.png)
+>>>>>>> f6b2bc2 (Pushed Project FIles)
 
 
 ---
